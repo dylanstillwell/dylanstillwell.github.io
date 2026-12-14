@@ -5,70 +5,213 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dylan Stillwell</title>
 <style>
-  /* Plain text site. Edit freely. */
   body {
     max-width: 680px;
-    margin: 40px auto;
+    margin: 48px auto;
     padding: 0 20px;
     font-family: ui-monospace, Menlo, Consolas, monospace;
     font-size: 15px;
-    line-height: 1.6;
+    line-height: 1.65;
     color: #222;
     background: #fdfdf8;
   }
-  h1 { font-size: 22px; margin-bottom: 4px; }
-  h2 { font-size: 16px; margin-top: 32px; }
-  h3 { font-size: 15px; margin-bottom: 0; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  h2 { font-size: 15px; margin: 36px 0 10px; color: #555; }
+  h2::before { content: "## "; color: #bbb; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 0 0 12px; }
   a { color: #0645ad; }
-  hr { border: none; border-top: 1px dashed #aaa; margin: 28px 0; }
-  .small { color: #666; font-size: 13px; }
-  ul { padding-left: 20px; }
+  ul { margin: 0; padding-left: 20px; }
+  .small { color: #777; font-size: 13px; }
+  .meta { color: #777; font-size: 13px; margin-bottom: 6px; }
+
+  #tiles {
+    display: block;
+    width: 100%;
+    height: 280px;
+    margin: 28px 0 24px;
+    background: #0c111a;
+    border-radius: 6px;
+  }
+
+  @media (max-width: 500px) { #tiles { height: 220px; } }
+
+  footer { margin-top: 48px; color: #999; font-size: 12px; }
 </style>
 </head>
 <body>
 
 <h1>Dylan Stillwell</h1>
 <p class="small">
-  electrical engineering @ University of Tennessee, Knoxville<br>
-  <a href="mailto:dstillwe@vols.utk.edu">dstillwe@vols.utk.edu</a> |
-  <a href="https://github.com/dylanstillwell">github</a> |
-  <a href="resume.pdf">resume (pdf)</a>
+  Electrical engineering, University of Tennessee, Knoxville<br>
+  <a href="mailto:dstillwe@vols.utk.edu">dstillwe@vols.utk.edu</a> ·
+  <a href="https://github.com/dylanstillwell">GitHub</a> ·
+  <a href="resume.pdf">Resume (PDF)</a>
 </p>
 
+<canvas id="tiles" aria-label="Animated wave of colored tiles peeling away"></canvas>
+
 <p>
-  I'm a junior EE student interested in analog IC and RF design.
-  Looking for a summer 2027 internship.
+  I'm a junior in EE, mostly interested in analog IC and RF design.
+  I'm looking for a summer 2027 internship.
 </p>
 
-<hr>
+<h2>Projects</h2>
 
-<h2>projects</h2>
-
-<h3>VHF airband receiver (118-137 MHz), fall 2026</h3>
+<h3>VHF airband receiver</h3>
+<div class="meta">118–137 MHz · Fall 2026</div>
 <p>
-  Superheterodyne AM receiver built mostly from discrete parts: JFET LNA, mixer,
+  A superheterodyne AM receiver built mostly from discrete parts: JFET LNA, mixer,
   IF amp, and detector. An Arduino tunes a Si5351 that acts as the local oscillator.
-  Checked the RF front end with a VNA. Goal: hear pilots and air traffic control.
+  I checked the RF front end with a VNA. The goal is to hear pilots and air traffic control.
 </p>
 
-<h2>experience</h2>
+<h2>Experience</h2>
 <ul>
-  <li>U.S. Army, wheeled vehicle mechanic, Fort Bragg NC (2018-2021)</li>
+  <li>U.S. Army, wheeled vehicle mechanic, Fort Bragg, NC (2018–2021)</li>
 </ul>
 
-<h2>school</h2>
+<h2>Education</h2>
 <ul>
-  <li>University of Tennessee, Knoxville: B.S. electrical engineering, expected May 2028</li>
+  <li>University of Tennessee, Knoxville: B.S. in Electrical Engineering, expected May 2028</li>
 </ul>
 
-<h2>tools</h2>
-<p>
-  MATLAB, Python, Arduino (C/C++), LTspice, Git, Linux<br>
-  VNAs, oscilloscopes, function generators, multimeters, soldering iron
-</p>
+<footer>Last updated December 2026</footer>
 
-<hr>
-<p class="small">last updated december 2026</p>
+<script>
+// A wavy sheet of tiles. A few at a time peel off, drift away, and come back.
+// Plain canvas, no libraries. Tweak the numbers up here.
+(() => {
+  const COLS = 11, ROWS = 7;
+  const CYCLE = 16;      // seconds for the peel to sweep across the sheet
+  const FLIGHT = 3.2;    // seconds a tile spends drifting away
+  const RETURN = 0.8;    // seconds to fade back in
+  const COLORS = ["#2f6fb3", "#3b8fe0", "#64b5ec", "#2e8b57", "#43c47a",
+                  "#8fdc9a", "#f4c84a", "#f28c38", "#e45c5c"];
+
+  const canvas = document.getElementById("tiles");
+  const ctx = canvas.getContext("2d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Seeded random so the colors are the same on every visit.
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  const shade = (c, f) => `rgb(${c.map(v => Math.min(255, Math.round(v * f))).join(",")})`;
+
+  const tiles = [];
+  for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < COLS; i++) {
+      const ax = rand() - 0.5, ay = rand() - 0.5, az = rand() - 0.5;
+      const n = Math.hypot(ax, ay, az) || 1;
+      tiles.push({
+        i, j,
+        color: rgb(COLORS[Math.floor(rand() * COLORS.length)]),
+        // Peel starts at the right edge and works left, a little ragged.
+        start: ((1 - i / COLS) * 0.75 + rand() * 0.18 + j * 0.015) % 1,
+        vel: [0.9 + rand() * 0.8, -0.9 + rand() * 0.5, 0.5 + rand() * 0.6],
+        axis: [ax / n, ay / n, az / n],
+        spin: (rand() - 0.5) * 6,
+      });
+    }
+  }
+
+  const height = (u, v, t) =>
+    0.55 * Math.sin(0.55 * u + 1.1 * t) * Math.cos(0.45 * v - 0.6 * t) +
+    0.25 * Math.sin(0.9 * (u + v) + 0.8 * t);
+
+  function rotate(p, k, a) { // rotate point p about unit axis k by angle a
+    const c = Math.cos(a), s = Math.sin(a);
+    const d = k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
+    return [
+      p[0] * c + (k[1] * p[2] - k[2] * p[1]) * s + k[0] * d * (1 - c),
+      p[1] * c + (k[2] * p[0] - k[0] * p[2]) * s + k[1] * d * (1 - c),
+      p[2] * c + (k[0] * p[1] - k[1] * p[0]) * s + k[2] * d * (1 - c),
+    ];
+  }
+
+  let W = 0, H = 0;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // x = right, y = toward the viewer, z = up. Camera looks down at the sheet.
+  function project(p) {
+    const yaw = 0.55, pitch = 0.9;
+    const x = p[0] * Math.cos(yaw) - p[1] * Math.sin(yaw);
+    const y = p[0] * Math.sin(yaw) + p[1] * Math.cos(yaw);
+    const sy = y * Math.sin(pitch) - p[2] * Math.cos(pitch);
+    const depth = -(y * Math.cos(pitch) + p[2] * Math.sin(pitch));
+    const f = 18 / (18 + depth);
+    const scale = Math.min(W / 16, H / 12);
+    return [W * 0.4 + x * scale * f, H * 0.42 + sy * scale * f, depth];
+  }
+
+  function frame(ms) {
+    const t = ms / 1000;
+    const phase = (t / CYCLE) % 1;
+    ctx.clearRect(0, 0, W, H);
+
+    const quads = [];
+    for (const tile of tiles) {
+      const age = ((((phase - tile.start) % 1) + 1) % 1) * CYCLE;
+      let alpha = 1, flying = false;
+      if (age < FLIGHT) { flying = true; alpha = 1 - age / FLIGHT; }
+      else if (age < FLIGHT + RETURN) { alpha = (age - FLIGHT) / RETURN; }
+      if (alpha <= 0.01) continue;
+
+      const u0 = tile.i - COLS / 2, v0 = tile.j - ROWS / 2;
+      let pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([du, dv]) =>
+        [u0 + du, v0 + dv, height(tile.i + du, tile.j + dv, t)]);
+
+      if (flying) {
+        const c = pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4], [0, 0, 0]);
+        const e = age * age * 0.5;
+        const shrink = 1 - 0.3 * (age / FLIGHT);
+        pts = pts.map(p => {
+          const r = rotate([p[0] - c[0], p[1] - c[1], p[2] - c[2]], tile.axis, tile.spin * age * 0.5);
+          return [0, 1, 2].map(k => c[k] + r[k] * shrink + tile.vel[k] * e);
+        });
+      }
+
+      // Light the tile a bit by how much it faces up.
+      const [a, b, , d] = pts;
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const light = 0.75 + 0.3 * Math.abs(nz / (Math.hypot(nx, ny, nz) || 1));
+
+      const sp = pts.map(project);
+      quads.push({ sp, depth: sp.reduce((s, p) => s + p[2], 0) / 4,
+                   fill: shade(tile.color, light), alpha });
+    }
+
+    quads.sort((q1, q2) => q2.depth - q1.depth);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#0c111a";
+    for (const q of quads) {
+      ctx.globalAlpha = q.alpha;
+      ctx.beginPath();
+      q.sp.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = q.fill;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (!still) requestAnimationFrame(frame);
+  }
+
+  resize();
+  addEventListener("resize", resize);
+  requestAnimationFrame(frame);
+})();
+</script>
 
 </body>
 </html>
